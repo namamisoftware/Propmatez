@@ -40,8 +40,8 @@ def dashboard_home(request):
 
     user_name_subquery = regesteruser.objects.filter(id=OuterRef('user')).values('name')[:1]
 
-    property_list = UserProperty.objects.filter(created_at=today).annotate(user_name=Subquery(user_name_subquery)).exclude(user=0).order_by('-id')
-
+    # property_list = UserProperty.objects.filter(created_at=today).annotate(user_name=Subquery(user_name_subquery)).exclude(user=0).order_by('-id')
+    property_list = UserProperty.objects.all()  
     totals = {
         'contact_queries': Contactquery.objects.count(),
         'properties': UserProperty.objects.filter(status=1).count(),
@@ -99,28 +99,56 @@ def Profile(request):
 
     return render(request, "dashboard/profile.html", {"row": user})
 
-def addteam(request):
-    
+
+# CRUD in Team Agent
+def addteam(request):    
 
     if request.method == "POST":
-        # Copy POST data to a dictionary, keep only model fields
-        from_data = request.POST.dict()  # converts QueryDict to regular dict
 
-        ignore_keys = ['csrfmiddlewaretoken', 'imageUpload']
-        for key in ignore_keys:
-          from_data.pop(key, None)
+        # ✅ 1. Form data copy
+        form_data = request.POST.copy()
 
-        # Handle image file
-        image = request.FILES.get('imageUpload')
+        # ✅ 2. Remove unwanted keys
+        remove_keys = ['csrfmiddlewaretoken', 'imageUpload']
+        for key in remove_keys:
+            form_data.pop(key, None)
+
+        # ✅ 3. Get Agent model fields
+        model_fields = [field.name for field in Agent._meta.get_fields()]
+
+        # ✅ 4. Only include fields that exist in Agent model
+        clean_data = {
+            key: value 
+            for key, value in form_data.items() 
+            if key in model_fields
+        }
+
+        # ✅ 5. Image handle
+        image = request.FILES.get("imageUpload")
         if image:
-            from_data['image'] = image
+            clean_data["image"] = image
 
-         # Create agent directly with all matching fields
-        Agent.objects.create(**from_data)
-        messages.success(request, f"Team member '{from_data.get('name')}' added successfully!")
+        # ✅ 6. Numeric fields — convert safely
+        numeric_fields = ["experience_years", "closed_deals", "rating"]
+        for nf in numeric_fields:
+            if nf in clean_data and clean_data[nf] != "":
+                try:
+                    clean_data[nf] = float(clean_data[nf])  
+                except:
+                    clean_data[nf] = 0
+
+        # ✅ 7. Create Agent
+        agent = Agent.objects.create(**clean_data)
+
+        # ✅ 8. Success message
+        messages.success(request, f"Team member '{agent.name}' added successfully!")
         return redirect("view_member")
 
-    return render(request, "dashboard/ourteam.html")
+    # ✅ GET request: load roles
+    roles = RoleModel.objects.all()
+    return render(request, "dashboard/ourteam.html", {"roles": roles})   
+  
+
 
 
 def editMember(request, pk):
@@ -149,16 +177,151 @@ def editMember(request, pk):
         return redirect("view_member")  # ✅ redirect to member list
 
     context = {"member": member}
-    return render(request, "dashboard/ourteam.html", context)
-def viewTeam(request):
-    agents = Agent.objects.all().order_by('-id')
-    return render(request, "dashboard/view_team.html", {"agents": agents})
+    return render(request, "dashboard/ourteam.html", context)   
+def viewTeam(request):  
+    agents = Agent.objects.all().order_by('-id')      
+    roles = RoleModel.objects.all()
+    return render(request, "dashboard/view_team.html", {"agents": agents, "roles": roles})
 
 def deleteMember(request, pk):
     agent = get_object_or_404(Agent, pk=pk)
     agent.delete()
     messages.success(request, f"Member '{agent.name}' deleted successfully!")
     return redirect("view_member")
+from django.shortcuts import render, redirect, HttpResponse
+# def agent_details(request, agent_id):  
+#     # agent_id से agent की जानकारी लो
+#     agent = get_object_or_404(Agent, id=agent_id)       
+#     context = {
+#         "agent": agent
+#     }
+#     return render(request, "dashboard/agent_details.html", context)     
+def details(request, type, pk):  
+    if type == "agent":
+        agent = get_object_or_404(Agent, pk=pk)
+        return render(request, "dashboard/agent_details.html", {"agent": agent})
+    elif type == "member":
+        member = get_object_or_404(regesteruser, pk=pk)
+        return render(request, "dashboard/member_details.html", {"member": member})
+    else:
+        return HttpResponse("Invalid type", status=400)      
+
+
+
+
+
+
+
+
+
+
+# CRUD in Normal Agent
+def addNmember(request):        
+    if request.method == "POST":
+        form_data = request.POST.copy()
+
+        remove_keys = ['csrfmiddlewaretoken', 'imageUpload']
+        for key in remove_keys:
+            form_data.pop(key, None)
+
+        # ✅ Use correct model here
+        model_fields = [field.name for field in regesteruser._meta.get_fields()]
+
+        clean_data = {
+            key: value 
+            for key, value in form_data.items() 
+            if key in model_fields
+        }
+        # ✅ Convert company ID to object
+        company_id = clean_data.get("company")  
+        if company_id:
+           clean_data["company"] = RealEstateCompany.objects.get(id=company_id)
+           
+        image = request.FILES.get("imageUpload")
+        if image:
+            clean_data["image"] = image
+
+        numeric_fields = ["experience_years", "closed_deals", "rating"]
+        for nf in numeric_fields:
+            if nf in clean_data and clean_data[nf] != "":
+                try:
+                    clean_data[nf] = float(clean_data[nf])
+                except:
+                    clean_data[nf] = 0
+
+        # ✅ Create correct model object
+        agent = regesteruser.objects.create(**clean_data)
+
+        messages.success(request, f"Team member '{agent.name}' added successfully!")
+        return redirect("view_user")  
+
+    companies = RealEstateCompany.objects.all()
+    return render(request, "dashboard/add_Normal_U.html", {"companies": companies})
+  
+
+
+
+def editNMember(request, pk):
+    member = get_object_or_404(regesteruser, pk=pk)    
+
+    if request.method == "POST":
+        # Convert POST data to a dict
+        from_data = request.POST.dict()
+
+        # Remove keys that are not model fields
+        ignore_keys = ['csrfmiddlewaretoken', 'imageUpload']
+        for key in ignore_keys:
+            from_data.pop(key, None)
+
+        # Update all fields dynamically
+        for key, value in from_data.items():
+            setattr(member, key, value)
+
+        # Handle new image if uploaded
+        image = request.FILES.get('imageUpload')
+        if image:
+            member.image = image
+
+        member.save()
+        messages.success(request, f"Member '{member.name}' updated successfully!")
+        return redirect("view_user")  # ✅ redirect to member list
+   
+    context = {"member": member}
+    return render(request, "dashboard/ourteam.html", context)   
+
+
+
+
+
+def User(request):
+    user = regesteruser.objects.all().order_by('-id')
+    
+    # Sirf wo agents jo manage_user_property ya is_subadmin hai
+    agents = Agent.objects.all().order_by('-id')
+    
+    return render(request, "dashboard/view_user.html", {
+        "user": user,
+        "agents": agents   
+    }) 
+    
+    
+    
+    
+     
+
+def deleteNMember(request, pk):  
+    agent = get_object_or_404(regesteruser, pk=pk)        
+    agent.delete()
+    messages.success(request, f"Member '{agent.name}' deleted successfully!")
+    return redirect("view_user")
+
+
+
+
+
+
+
+
 
 
 
@@ -579,8 +742,8 @@ def addProperty(request, pk=None):
         "row": property_obj,
         "countries": Country.objects.all(),
         "companies": RealEstateCompany.objects.all(),
-        "property_types": PropertyType.objects.all(),
-        "amenities": Amenity.objects.all(),
+        "property_types": PropertyType.objects.all(),  
+        "amenities": Amenity.objects.all(),  
     }
     return render(request, "dashboard/property.html", context)
 
@@ -721,6 +884,15 @@ def viewProperty(request):
         .order_by('-id')
     return render(request, "dashboard/view_property.html", {"property": property_list})
 
+# def property_detail(request, pk):
+#     property = get_object_or_404(UserProperty, pk=pk)  
+#     return render(request, 'dashboard/property_detail.html', {'property': property})  
+
+
+
+
+
+
 def delete_property_image(request, img_id):
     image = get_object_or_404(UserPropertyImage, id=img_id)
     property_id = image.property.id
@@ -847,19 +1019,10 @@ def UserPropertyy(request):
 
     return render(request, "dashboard/user_property.html", {"property": property_list})
 
-def User(request):
-    user = regesteruser.objects.all().order_by('-id')
-    
-    # Sirf wo agents jo manage_user_property ya is_subadmin hai
-    agents = Agent.objects.all().order_by('-id')
-    
-    return render(request, "dashboard/view_user.html", {
-        "user": user,
-        "agents": agents
-    })
-
+   
+  
 @csrf_exempt
-def assign_agent(request):
+def assign_agent(request):  
     if request.method == 'POST':
         try:
             data = json.loads(request.body)
@@ -901,10 +1064,11 @@ def assign_agent(request):
                 'success': False,
                 'message': str(e)
             })
-    
+    rows = regesteruser.objects.select_related('assign_id').all()  
     return JsonResponse({
         'success': False,
-        'message': 'Invalid request method'
+        'message': 'Invalid request method',  
+        'rows': rows  
     })
 
 def Contact(request):
@@ -921,3 +1085,1200 @@ def admin_logout(request):
     logout(request)
     messages.success(request, "You have been logged out successfully.")
     return redirect('admin_login')
+
+
+
+
+# Agent Verify Hone pr ye chalega   -----------       
+from django.http import JsonResponse
+from .models import Agent, CustomUser, RoleModel
+
+# Our Team Memeber Users. --------------------------------------------
+def verify_agent(request, agent_id):  
+    agent = Agent.objects.get(id=agent_id)
+
+    role_id = request.GET.get("role_id")
+    if not role_id:
+        return JsonResponse({"error": "Role ID missing"}, status=400)
+
+    role = RoleModel.objects.get(id=role_id)
+
+    user = CustomUser.objects.create_user(
+        email=agent.email,
+        full_name=agent.name,
+        phone=agent.phone,
+        password=agent.password,  # password hashing handled by create_user()
+    )
+
+    user.role_id = role   # ✅ role assign      
+    user.save()
+
+    agent.user = user     # ✅ link agent with new user
+    agent.save()
+
+    return JsonResponse({"success": True})
+
+# Claints Users ----------------------------------------------------
+def verify_C_Member(request, agent_id):  
+    C_Member = regesteruser.objects.get(id=agent_id)
+
+    user = CustomUser.objects.create_user(
+        email=C_Member.email,
+        full_name=C_Member.name,
+        phone=C_Member.phone,
+        password=C_Member.password,  # password hashing handled by create_user()
+    )
+  
+    user.save()
+
+    C_Member.user = user     # ✅ link agent with new user
+    C_Member.save()
+
+    return JsonResponse({"success": True})   
+
+
+
+from django.http import JsonResponse  
+from .models import Agent, CustomUser
+
+def get_managers(request, role_id):
+
+    # 1️⃣ Get agent
+    agent = Agent.objects.get(id=role_id)  
+
+    # 2️⃣ Fetch managers from CustomUser table
+    managers = CustomUser.objects.filter(
+        role__role="manager",        
+        is_active=True,
+        state=agent.Pstate,   
+        # city=agent.Pcity,
+        # pincode=agent.Ppincode   
+    )
+    print(managers)   
+    # 3️⃣ Prepare JSON output
+    data = [
+        {"id": m.id, "name": m.email}              
+        for m in managers
+    ]
+
+    return JsonResponse(data, safe=False)
+
+
+
+# Role Add
+from django.shortcuts import render, redirect
+from .models import RoleModel
+
+def add_role(request):
+
+    if request.method == "POST":
+        role_name = request.POST.get("role").strip()
+
+        # ✅ validations
+        if role_name == "":
+            messages.error(request, "Role field cannot be empty.")
+            return redirect("add_role")
+
+        # ✅ check duplicate
+        if RoleModel.objects.filter(role__iexact=role_name).exists():
+            messages.warning(request, f"Role '{role_name}' already exists.")
+            return redirect("add_role")
+
+        # ✅ create role
+        RoleModel.objects.create(role=role_name)
+
+        messages.success(request, f"Role '{role_name}' added successfully!")
+        return redirect("add_role")
+    roles = RoleModel.objects.all
+    return render(request, "dashboard/add_role.html", {"roles": roles})    
+            
+ 
+# For Assign manager  
+def assign_manager(request, agent_id, manager_id):
+
+    agent = Agent.objects.get(id=agent_id)
+    manager = CustomUser.objects.get(id=manager_id)
+
+    agent.manager = manager
+    agent.save()
+
+    return JsonResponse({"success": True})
+
+
+
+
+# Main User Model Me Add ke Liye   
+
+from django.shortcuts import render, redirect
+from .models import CustomUser, RoleModel
+
+def adduser(request):
+
+    if request.method == "POST":
+        email = request.POST.get('email')
+        full_name = request.POST.get('full_name')
+        phone = request.POST.get('phone')
+        country = request.POST.get('Country')
+        state = request.POST.get('state')
+        city = request.POST.get('city')
+        pincode = request.POST.get('pincode')
+        role_id = request.POST.get('role')
+        password = request.POST.get('password')   # ✅ User entered password
+
+        # ✅ User Create
+        user = CustomUser(
+            email=email,
+            full_name=full_name,
+            phone=phone,
+            Country=country,
+            state=state,
+            city=city,
+            pincode=pincode,
+            role_id=role_id
+        )
+
+        # ✅ Save user-entered password
+        user.set_password(password)
+
+        user.save()
+
+        return redirect('dashboard/home')
+
+    # Dropdown: fetch roles
+    roles = RoleModel.objects.all()
+    return render(request, 'dashboard/ADDUSER.html', {'roles': roles})  
+
+
+# Get Show Main User -------
+def user_list(request):
+    users = CustomUser.objects.all()
+    return render(request, 'dashboard/main-user-list.html', {'users': users})    
+
+
+
+
+from django.shortcuts import render, redirect
+from django.http import HttpResponse
+from django.contrib.contenttypes.models import ContentType
+from .models import (
+    CommercialProperty, ResidentialProperty, PropertyImage,
+    Office, Shop, Showroom, Warehouse, Factory, CommercialLand,
+    Apartment, Villa, Townhouse, Studio, Penthouse, Duplex, Compound, ResidentialPlot
+)
+
+
+
+
+#              Updated                ---------------------------
+
+
+def add_property_wizard(request):  
+    """Multi-step property creation wizard — saves data to DB only at the final step."""
+    
+    step = request.GET.get("step", "category")
+    category = request.GET.get("category")
+
+    # -------------------------------------------------------
+    # 🧭 INIT SESSION DATA
+    # -------------------------------------------------------
+    if "property_wizard" not in request.session:
+        request.session["property_wizard"] = {}
+    wizard_data = request.session["property_wizard"]
+
+    # -------------------------------------------------------
+    # ✅ STEP 1 — CATEGORY SELECTION
+    # -------------------------------------------------------
+    if step == "category":
+        request.session["property_wizard"] = {}  # clear previous wizard
+        return render(request, "dashboard/add_property_wizard.html", {"step": "category"})
+
+    # -------------------------------------------------------
+    # ✅ STEP 2 — BASIC DETAILS (Title, Description, Price)
+    # -------------------------------------------------------
+    if step == "base1":
+        if request.method == "POST":
+            wizard_data.update({
+                "category": category,
+                "title": request.POST.get("title"),
+                "description": request.POST.get("description"),
+                "subtype": request.POST.get("subtype"),
+                "price": request.POST.get("price"),
+                "price_type": request.POST.get("price_type"),
+
+                # ✅ New Fields
+                "furnishing": request.POST.get("furnishing"),
+                "parking_spaces": request.POST.get("parking_spaces"),
+                "washrooms": request.POST.get("washrooms"),
+                "pantry": request.POST.get("pantry") == "on",
+                "deposit_amount": request.POST.get("deposit_amount"),
+                "maintenance_fees": request.POST.get("maintenance_fees"),
+                "service_charge_included": request.POST.get("service_charge_included") == "on",
+                "available_from": request.POST.get("available_from"),
+                "property_status": request.POST.get("property_status"),
+                "ownership_type": request.POST.get("ownership_type"),
+                "featured": request.POST.get("featured") == "on",
+                # New Fields
+                "bedrooms": request.POST.get("bedrooms"),
+                "bathrooms": request.POST.get("bathrooms"),
+                "balcony": request.POST.get("balcony") == "on",
+                "view": request.POST.get("view"),
+                
+                  
+                  # ✅ Foreign Keys (store ID only)
+                "agent": request.POST.get("agent"),
+                "property_type": request.POST.get("property_type"),
+
+                 # ✅ M2M (store list of IDs)
+                "amenities": request.POST.getlist("amenities")   
+                 
+            })
+         
+            request.session.modified = True
+            return redirect(f"/dashboard/property/add/?step=base2")
+
+        amenities = Amenity.objects.all()
+        return render(request, "dashboard/add_property_wizard.html", {
+            "step": "base1",
+            "category": category,
+            "amenities": amenities,
+            "property_types": PropertyType.objects.all(),
+            "agents": Agent.objects.all(),
+        })
+
+    # -------------------------------------------------------
+    # ✅ STEP 3 — LOCATION DETAILS
+    # -------------------------------------------------------
+    if step == "base2":
+        if request.method == "POST":
+            wizard_data.update({
+                "selectedAddress": request.POST.get("selectedAddress"),
+                "latitude": request.POST.get("latitude"),
+                "longitude": request.POST.get("longitude"),
+                "area_sqft": request.POST.get("area_sqft"),
+                "super_area": request.POST.get("super_area"),
+
+                "country": request.POST.get("country"),
+                "city": request.POST.get("city"),
+                "locality": request.POST.get("locality"),
+                "sub_locality": request.POST.get("sub_locality"),
+            })
+            request.session.modified = True
+            return redirect("/dashboard/property/add/?step=subtype_form")
+
+        return render(request, "dashboard/add_property_wizard.html", {
+            "step": "base2",
+            "category": wizard_data.get("category")
+        })
+
+    # -------------------------------------------------------
+    # ✅ STEP 4 — SUBTYPE-SPECIFIC FORM (SAVE IN SESSION ONLY)
+    # -------------------------------------------------------
+    if step == "subtype_form":
+        subtype = request.GET.get("subtype") or wizard_data.get("subtype")
+
+        if request.method == "POST":
+            wizard_data["subtype"] = subtype
+            form_data = request.POST.dict()
+            form_data.pop("csrfmiddlewaretoken", None)
+            wizard_data["subtype_form_data"] = form_data
+            request.session.modified = True
+
+            subtype_model_map = {
+                "office": "Office",
+                "shop": "Shop",
+                "showroom": "Showroom",
+                "warehouse": "Warehouse",
+                "factory": "Factory",
+                "commercialland": "CommercialLand",
+                "apartment": "Apartment",
+                "villa": "Villa",
+                "townhouse": "Townhouse",
+                "studio": "Studio",
+                "penthouse": "Penthouse",
+                "duplex": "Duplex",
+                "compound": "Compound",
+                "residentialplot": "ResidentialPlot",
+            }
+            wizard_data["subtype_model_name"] = subtype_model_map.get(subtype.lower())
+            request.session.modified = True
+
+            return redirect("/dashboard/property/add/?step=images")
+
+        return render(request, "dashboard/add_property_wizard.html", {
+            "step": "subtype_form",
+            "subtype": subtype,
+            "category": wizard_data.get("category"),
+            "form_data": wizard_data.get("subtype_form_data", {}),
+        })
+
+    # -------------------------------------------------------
+    # ✅ STEP 5 — IMAGES & FINAL SAVE
+    # -------------------------------------------------------
+    if step == "images":
+        if request.method == "POST":
+            images = request.FILES.getlist("images")
+            image_360 = request.FILES.get("image_360")
+            video_url = request.POST.get("video_url")
+            video_file = request.FILES.get("video_file")
+
+            wizard_data["images"] = [img.name for img in images]
+            wizard_data["video_url"] = video_url
+            request.session.modified = True
+
+            category = wizard_data.get("category")
+            subtype = wizard_data.get("subtype")
+
+            # -------------------------------
+            # 1️⃣ Base Property Save
+            # -------------------------------
+            base_model = CommercialProperty if category == "commercial" else ResidentialProperty
+
+            # 🧹 Safe float conversion
+            def to_float(val):
+                try:
+                    return float(val)
+                except (TypeError, ValueError):
+                    return None
+
+            base = base_model.objects.create(
+                title=wizard_data.get("title"),
+                description=wizard_data.get("description"),
+                category=category,
+                subtype=subtype,
+                price=to_float(wizard_data.get("price")),
+                price_type=wizard_data.get("price_type", "fixed"),
+                furnishing=wizard_data.get("furnishing"),
+                parking_spaces=wizard_data.get("parking_spaces") or 0,
+                washrooms=wizard_data.get("washrooms") or 0,
+                pantry=wizard_data.get("pantry"),
+                deposit_amount=to_float(wizard_data.get("deposit_amount")),
+                maintenance_fees=to_float(wizard_data.get("maintenance_fees")),
+                service_charge_included=wizard_data.get("service_charge_included"),
+                available_from=wizard_data.get("available_from") or None,
+                property_status=wizard_data.get("property_status"),
+                ownership_type=wizard_data.get("ownership_type"),
+                featured=wizard_data.get("featured"),
+                map_address=wizard_data.get("selectedAddress"),
+                latitude=wizard_data.get("latitude"),
+                longitude=wizard_data.get("longitude"),
+                area_sqft=to_float(wizard_data.get("area_sqft")),
+                super_area=to_float(wizard_data.get("super_area")),
+                country=wizard_data.get("country"),
+                city=wizard_data.get("city"),
+                locality=wizard_data.get("locality"),
+                sub_locality=wizard_data.get("sub_locality"),
+                
+                      
+
+                agent_id=wizard_data["agent"],                            # ✅ FK via ID
+                property_type_id=wizard_data["property_type"],  # ✅ FK via ID 
+               
+
+                 )
+            base.amenities.set(wizard_data["amenities"])  
+#    
+            # -------------------------------
+            # 2️⃣ Subtype Model Save
+            # -------------------------------
+            commercial = {
+                "office": Office,
+                "shop": Shop,
+                "showroom": Showroom,
+                "warehouse": Warehouse,
+                "factory": Factory,
+                "commercialland": CommercialLand,
+            }
+            residential = {
+                "apartment": Apartment,
+                "villa": Villa,
+                "townhouse": Townhouse,
+                "studio": Studio,
+                "penthouse": Penthouse,
+                "duplex": Duplex,
+                "compound": Compound,
+                "residentialplot": ResidentialPlot,
+            }
+
+            model_class = commercial.get(subtype) if category == "commercial" else residential.get(subtype)
+            if model_class:
+                subtype_form_data = wizard_data.get("subtype_form_data", {})
+                subtype_form_data.pop("csrfmiddlewaretoken", None)
+
+                clean_data = {}
+                for k, v in subtype_form_data.items():
+                    if v == "on":
+                        clean_data[k] = True
+                    elif v in ["", None]:
+                        clean_data[k] = None
+                    else:
+                        clean_data[k] = v
+                model_class.objects.create(property=base, **clean_data)
+
+            # -------------------------------
+            # 3️⃣ Property Images Save
+            # -------------------------------
+            ct = ContentType.objects.get_for_model(base)
+            for img in images:
+                PropertyImage.objects.create(content_type=ct, object_id=base.pk, image=img)
+            if image_360:
+                PropertyImage.objects.create(content_type=ct, object_id=base.pk, image=image_360, is_360=True)
+            if video_url:
+                PropertyImage.objects.create(content_type=ct, object_id=base.pk, video_url=video_url)
+            if video_file:
+                PropertyImage.objects.create(content_type=ct, object_id=base.pk, video_file=video_file)
+
+            # -------------------------------
+            # 4️⃣ Clear Session and Redirect
+            # -------------------------------
+            if "property_wizard" in request.session:
+                del request.session["property_wizard"]
+
+            return redirect("/dashboard/property/add/?step=done")
+        
+        step = request.GET.get("step", "category")  # default = step 1
+        return render(request, "dashboard/add_property_wizard.html", {
+            "step": "images",
+            "category": wizard_data.get("category"),
+            "step" : step  
+        })
+
+    # -------------------------------------------------------
+    # ✅ STEP 6 — DONE PAGE
+    # -------------------------------------------------------
+    if step == "done":
+        return render(request, "dashboard/add_property_wizard.html", {"step": "done"})
+
+    return HttpResponse("Invalid step", status=400)
+
+
+
+
+
+
+
+# Property List Show -----------------------------------
+
+
+
+from django.shortcuts import render
+from .models import *  
+from .models import ResidentialProperty, CommercialProperty, Duplex, Villa, Apartment
+
+def property_list(request): 
+   
+    q = request.GET.get('q', '').strip()
+    category = request.GET.get('category', '').strip()
+
+    commercial = CommercialProperty.objects.all()
+    residential = ResidentialProperty.objects.all()
+    # Dono models me field add kar do (temporary attribute)
+    
+    if q:
+     commercial = commercial.filter(
+        Q(title__icontains=q) | Q(subtype__icontains=q)
+    )
+     residential = residential.filter(
+        Q(title__icontains=q) | Q(subtype__icontains=q)
+    )   
+
+
+    if category:
+        commercial = commercial.filter(category__iexact=category)
+        residential = residential.filter(category__iexact=category)
+    
+    properties = list(commercial) + list(residential)
+    properties.sort(key=lambda p: p.id, reverse=True)
+
+    # ✅ Add related subtype object dynamically
+    for prop in properties:
+        subtype_name = getattr(prop, 'subtype', None)  
+        if subtype_name:  
+            try:
+               if subtype_name.lower() == "apartment":
+                 prop.subtype_data = Apartment.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "villa":
+                 prop.subtype_data = Villa.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "townhouse":
+                 prop.subtype_data = Townhouse.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "studio":
+                 prop.subtype_data = Studio.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "penthouse":
+                 prop.subtype_data = Penthouse.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "duplex":
+                 prop.subtype_data = Duplex.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "compound":
+                 prop.subtype_data = Compound.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "residentialplot":
+                 prop.subtype_data = ResidentialPlot.objects.filter(property=prop).first()
+
+    # 🔹 Commercial Subtypes
+               elif subtype_name.lower() == "office":
+                 prop.subtype_data = Office.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "shop":
+                 prop.subtype_data = Shop.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "showroom":
+                 prop.subtype_data = Showroom.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "warehouse":
+                 prop.subtype_data = Warehouse.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "factory":
+                 prop.subtype_data = Factory.objects.filter(property=prop).first()
+               elif subtype_name.lower() == "commercialland":
+                 prop.subtype_data = CommercialLand.objects.filter(property=prop).first()
+               else:
+                 prop.subtype_data = None
+            except Exception:
+                prop.subtype_data = None 
+        else:
+            prop.subtype_data = None
+
+    return render(request, "dashboard/property_list.html", {
+        "properties": properties,
+        
+        "search": q,
+        "category": category,
+    })
+
+# For User Property List pr user ke hisab se 
+def client_detail(request, pk):  
+    client = pk
+    return render(request, 'dashboard/client_Property_List.html', {'client': client})  
+
+
+
+# def property_detail(request, category, property_id):  
+#     if category.lower() == "commercial":
+#         prop = get_object_or_404(CommercialProperty, id=property_id)
+#     elif category.lower() == "residential":
+#         prop = get_object_or_404(ResidentialProperty, id=property_id)
+#     else:
+#         return render(request, "404.html", {"message": "Invalid property category"})
+
+#     content_type = ContentType.objects.get_for_model(prop)
+#     images = PropertyImage.objects.filter(content_type=content_type, object_id=prop.id)
+
+#     return render(request, "dashboard/property_detail.html", {
+#         "property": prop,
+#         "images": images,   
+#     })
+ 
+from django.shortcuts import get_object_or_404, redirect
+from django.contrib import messages    
+from .models import CommercialProperty, ResidentialProperty   
+def property_detail(request, ptype, pid):       
+    if ptype == "commercial":
+        model = CommercialProperty
+    elif ptype == "residential":
+        model = ResidentialProperty
+    else:
+        messages.error(request, "Invalid property type!")
+        return redirect("property_list")
+
+    prop = get_object_or_404(model, id=pid)
+
+    # Fetch all images related to this property
+    images = PropertyImage.objects.filter(
+        content_type=ContentType.objects.get_for_model(model),
+        object_id=prop.id
+    )
+
+    return render(request, "dashboard/property_detail.html", {
+        "property": prop,
+        "images": images,
+        "ptype": ptype
+    })
+    
+
+  
+
+
+
+def property_delete(request, ptype, pid):  
+    if ptype == "commercial":
+        model = CommercialProperty
+    elif ptype == "residential":
+        model = ResidentialProperty
+    elif ptype == "agriculture":   
+        model = AgricultureProperty 
+    elif ptype == "holiday":  
+        model = HolidayProperty
+    elif ptype == "pg":
+        model = BusinessForSale
+    elif ptype == "pg":
+        model = PGProperty  
+    else:
+        messages.error(request, "Invalid property type!")
+        return redirect("property_list")
+
+    obj = get_object_or_404(model, id=pid)    
+    obj.delete()
+
+    messages.success(request, f"{ptype.capitalize()} property deleted successfully.")
+    return redirect("property_list")
+  
+
+
+# agriculture ke liye section he ----------------------------------------------------------------------------------
+
+#  @csrf_exempt
+def agriculture_create(request):
+    if request.method == "POST":
+
+        # Convert POST to dict
+        data = request.POST
+        company_id = data.get("company")
+        company_obj = RealEstateCompany.objects.get(id=company_id) if company_id else None
+
+        # Create property
+        property_obj = AgricultureProperty.objects.create(
+            
+            company=company_obj,
+            title=data.get("title"),
+            user_id=data.get("user_id"),
+            total_area=data.get("total_area"),
+            area_unit=data.get("area_unit"),
+            water_source=data.get("water_source"),
+            ownership_type=data.get("ownership_type"),
+            soil_type=data.get("soil_type"),
+            current_use=data.get("current_use"),
+            fenced_property=data.get("fenced_property") == "on",
+            road_access=data.get("road_access") == "on",
+            electricity_available=data.get("electricity_available") == "on",
+            irrigation_system=data.get("irrigation_system") == "on",
+            currency=data.get("currency"),
+            expected_price=data.get("expected_price"),
+            description=data.get("description"),
+            
+            property_type_id=int(data.get("property_type")),  
+ 
+            # Location
+            country=data.get("country"),
+            state=data.get("state"),
+            city=data.get("city"),
+            locality=data.get("locality"),
+            address=data.get("address"),  
+            landmark=data.get("landmark"),
+            pincode=data.get("pincode"),    
+            latitude=data.get("latitude"),
+            longitude=data.get("longitude"),  
+        )
+
+        # AMENITIES (Many-to-Many)
+        amenity_ids = request.POST.getlist("amenities")
+        property_obj.amenities.set(amenity_ids)
+
+        # MEDIA (Images, 360 Image, Video)
+        images = request.FILES.getlist("images")
+        images_360 = request.FILES.getlist("images_360")
+        videos = request.FILES.getlist("video_file")
+
+        # Normal images
+        for img in images:
+            AgriculturePropertyImage.objects.create(
+                property=property_obj,
+                image=img
+            )
+
+        # 360° Images
+        for img in images_360:
+            AgriculturePropertyImage.objects.create(
+                property=property_obj,
+                image_360=img
+            )
+
+        # Video files
+        for vid in videos:
+            AgriculturePropertyImage.objects.create(
+                property=property_obj,
+                video_file=vid
+            )
+
+        # Video URL
+        video_url = data.get("video_url")
+        if video_url:
+            AgriculturePropertyImage.objects.create(
+                property=property_obj,
+                video_url=video_url
+            )
+
+        return JsonResponse({"message": "Property Created", "id": property_obj.id})  
+    property_types = PropertyType.objects.all()
+    amenities = Amenity.objects.all()
+    company =  RealEstateCompany.objects.all()
+    return render(request, "dashboard/AgriculturePcreate.html", {"amenities": amenities, "property_types":property_types, "company" : company})  
+
+
+@csrf_exempt
+def agriculture_update(request, pk):
+    property_obj = get_object_or_404(AgricultureProperty, pk=pk)
+
+    if request.method == "POST":
+        data = request.POST
+
+        property_obj.total_area = data.get("total_area")
+        property_obj.area_unit = data.get("area_unit")
+        property_obj.water_source = data.get("water_source")
+        property_obj.ownership_type = data.get("ownership_type")
+        property_obj.soil_type = data.get("soil_type")
+        property_obj.current_use = data.get("current_use")
+        property_obj.fenced_property = data.get("fenced_property") == "on"
+        property_obj.road_access = data.get("road_access") == "on"
+        property_obj.electricity_available = data.get("electricity_available") == "on"
+        property_obj.irrigation_system = data.get("irrigation_system") == "on"
+        property_obj.expected_price = data.get("expected_price")
+        property_obj.description = data.get("description")     
+        property_obj.property_type = data.get("property_type")       
+        # Location
+        property_obj.country = data.get("country")
+        property_obj.state = data.get("state")
+        property_obj.city = data.get("city")
+        property_obj.locality = data.get("locality")
+        property_obj.address = data.get("address")
+        property_obj.landmark = data.get("landmark")
+        property_obj.pincode = data.get("pincode")
+        property_obj.latitude = data.get("latitude")
+        property_obj.longitude = data.get("longitude")
+
+        property_obj.save()
+
+        # Update amenities
+        property_obj.amenities.set(request.POST.getlist("amenities"))
+
+        # Add new Media
+        images = request.FILES.getlist("images")
+        for img in images:
+            AgriculturePropertyImage.objects.create(property=property_obj, image=img)
+
+        return JsonResponse({"message": "Property Updated"})  
+    property_types = PropertyType.objects.all()
+    return render(request, "dashboard/agriculture/edit.html", {"property": property_obj, "property_types": property_types})
+
+def agriculture_list(request):  
+    properties = AgricultureProperty.objects.all().order_by("-created_at")
+    return render(request, "dashboard/agriculture_list.html", {"properties": properties})  
+
+def agriculture_detail(request, pk):
+    property_obj = get_object_or_404(AgricultureProperty, pk=pk)
+    return render(request, "agriculture/detail.html", {
+        "property": property_obj,
+        "media": property_obj.media.all()
+    })
+    
+@csrf_exempt
+def agriculture_delete(request, pk):
+    property_obj = get_object_or_404(AgricultureProperty, pk=pk)
+    property_obj.delete()   # <-- इसे चलाते ही media भी delete हो जाता है (CASCADE)
+    return JsonResponse({"message": "Property & its Media Deleted"})
+
+
+
+
+
+# PG ke  liye --------------------------------------------------------------------------------------------
+
+
+def add_pg_property(request):      
+    amenities = Amenity.objects.all()
+    
+    if request.method == "POST":
+        try:
+            # ---------------------------
+            # BASIC PG PROPERTY FIELDS
+            # ---------------------------
+            
+            room_type = request.POST.get("room_type")
+            furnishing = request.POST.get("furnishing")
+            preferred_gender = request.POST.get("preferred_gender")
+
+            minimum_stay = request.POST.get("minimum_stay")
+            total_beds = request.POST.get("total_beds")
+
+            expected_price = request.POST.get("expected_price")
+
+            # Utilities
+            electricity = bool(request.POST.get("electricity"))
+            water = bool(request.POST.get("water"))
+            wifi = bool(request.POST.get("wifi"))
+            cleaning = bool(request.POST.get("cleaning"))
+            
+            raw_value = request.POST.get("property_type")
+            print("RAW VALUE:", raw_value)
+
+            # If tuple or list comes → fix it
+            if isinstance(raw_value, (list, tuple)):  
+              raw_value = raw_value[0]
+
+            property_type_id = int(raw_value)
+            property_type_obj = PropertyType.objects.get(id=property_type_id)  
+            description = request.POST.get("description")
+            raw_title=request.POST.get("title"),
+            # If tuple or list → pick first value
+            if isinstance(raw_title, (list, tuple)):
+              raw_title = raw_title[0]
+
+            title = str(raw_title).strip()  
+            company_id = request.POST.get("company")
+            company_obj = RealEstateCompany.objects.get(id=company_id) if company_id else None
+            # ---------------------------
+            # LOCATION DETAILS
+            # ---------------------------
+            country = request.POST.get("country")
+            state = request.POST.get("state")
+            city = request.POST.get("city")
+            locality = request.POST.get("locality")
+            address = request.POST.get("address")  
+            landmark = request.POST.get("landmark")
+            pincode = request.POST.get("pincode")
+
+            latitude = request.POST.get("latitude")
+            longitude = request.POST.get("longitude")
+
+            # ---------------------------
+            # CREATE PROPERTY OBJECT
+            # ---------------------------
+            pg = PGProperty.objects.create(
+                title=title,
+                company = company_obj,
+                property_type=property_type_obj,    
+                room_type=room_type,
+                furnishing=furnishing,
+                preferred_gender=preferred_gender,
+                
+                minimum_stay=minimum_stay,
+                total_beds=total_beds,
+
+                expected_price=expected_price,
+
+                electricity=electricity,
+                water=water,
+                wifi=wifi,
+                cleaning=cleaning,
+
+                description=description,
+
+                country=country,
+                state=state,
+                city=city,
+                locality=locality,
+                address=address,
+                landmark=landmark,
+                pincode=pincode,
+
+                latitude=latitude or None,
+                longitude=longitude or None,
+            )
+
+            # ---------------------------
+            # AMENITIES - MANY TO MANY
+            # ---------------------------
+            selected_amenities = request.POST.getlist("amenities")
+            if selected_amenities:
+                pg.amenities.add(*selected_amenities)
+
+            # ---------------------------
+            # MEDIA UPLOADS
+            # ---------------------------
+
+            # Normal Images
+            images = request.FILES.getlist("images")  
+            for img in images:
+                PGPropertyImage.objects.create(
+                    property=pg,
+                    image=img
+                )
+
+            # 360 Images
+            images_360 = request.FILES.getlist("images_360")
+            for img360 in images_360:
+                PGPropertyImage.objects.create(
+                    property=pg,
+                    image_360=img360
+                )
+
+            # Video File
+            video_file = request.FILES.get("video_file")
+            if video_file:
+                PGPropertyImage.objects.create(
+                    property=pg,
+                    video_file=video_file
+                )
+
+            # Video URL
+            video_url = request.POST.get("video_url")  
+            if video_url:
+                PGPropertyImage.objects.create(
+                    property=pg,
+                    video_url=video_url
+                )
+
+            messages.success(request, "PG Property added successfully!")
+            return redirect("pg_property_list")  # <- apni listing page ka URL name
+
+        except Exception as e:
+            print("Error:", e)
+            messages.error(request, f"Something went wrong: {e}")
+    property_types = PropertyType.objects.all() 
+    company =  RealEstateCompany.objects.all()
+      
+    return render(request, "dashboard/PG_create.html", {    
+        "amenities": amenities,
+        "property_types" : property_types,
+        "company": company
+          
+    })    
+    
+def pg_list(request):  
+    properties = PGProperty.objects.all().order_by("-created_at")
+    return render(request, "dashboard/pg_p_list.html", {"properties": properties})   
+    
+    
+# For Business F Sale ke liye he  ----------------------------------------------------------------------------------------------------------
+
+
+
+def business_create(request):
+    if request.method == "POST":
+
+        data = request.POST
+        company_id=data.get("company"),   
+        company_obj = RealEstateCompany.objects.get(id=company_id) if company_id else None
+        # ------------------------------
+        # 1️⃣ Create Business Property
+        # ------------------------------
+        business = BusinessForSale.objects.create(  
+            user_id=data.get("user_id"),
+
+            # Basic Info
+            # 🔹 Company Save Here
+            company=company_obj,
+            
+            title=data.get("title"),
+            business_type=data.get("business_type"),
+            established_year=data.get("established_year"),
+            property_type_id=int(data.get("property_type")),      
+            # Pricing
+            asking_price=data.get("asking_price"),
+            price_negotiable=data.get("price_negotiable") == "on",
+
+            # Revenue Info
+            monthly_revenue=data.get("monthly_revenue"),
+            profit_margin=data.get("profit_margin"),
+            number_of_employees=data.get("number_of_employees"),
+
+            # Property Details
+            total_area=data.get("total_area"),
+            ownership_type=data.get("ownership_type"),
+
+            description=data.get("description"),
+            facilities_included=data.get("facilities_included"),
+            reason_for_sale=data.get("reason_for_sale"),
+
+            # Contact Info
+            contact_person=data.get("contact_person"),
+            contact_phone=data.get("contact_phone"),
+            contact_email=data.get("contact_email"),
+
+            # LOCATION
+            country=data.get("country"),
+            state=data.get("state"),
+            city=data.get("city"),
+            locality=data.get("locality"),
+            address=data.get("address"),
+            landmark=data.get("landmark"),
+            pincode=data.get("pincode"),  
+            latitude=data.get("latitude"),
+            longitude=data.get("longitude"),
+        )
+
+        # ------------------------------
+        # 2️⃣ Many-to-Many (Amenities)
+        # ------------------------------
+        amenity_ids = request.POST.getlist("amenities")
+        business.amenities.set(amenity_ids)
+
+        # ------------------------------
+        # 3️⃣ MEDIA (Images + 360 + Video)
+        # ------------------------------
+        images = request.FILES.getlist("images")
+        images_360 = request.FILES.getlist("images_360")
+        videos = request.FILES.getlist("video_file")
+
+        # Normal Images
+        for img in images:
+            BusinessForSaleImage.objects.create(
+                property=business,
+                image=img
+            )
+
+        # 360° Images
+        for img in images_360:
+            BusinessForSaleImage.objects.create(
+                property=business,
+                image_360=img
+            )
+
+        # Video Files
+        for vid in videos:
+            BusinessForSaleImage.objects.create(
+                property=business,
+                video_file=vid
+            )
+
+        # Video URL
+        video_url = data.get("video_url")
+        if video_url:
+            BusinessForSaleImage.objects.create(
+                property=business,
+                video_url=video_url
+            )
+
+        return JsonResponse({"message": "Business Created", "id": business.id})
+
+    # GET Request
+    property_types = PropertyType.objects.all()
+    amenities = Amenity.objects.all()  
+    company =  RealEstateCompany.objects.all()
+    return render(request, "dashboard/Business_Sale_create.html", {"amenities": amenities, "property_types": property_types, "company": company})
+
+    
+def bfors_list(request):  
+    properties = BusinessForSale.objects.all().order_by("-created_at")
+    print(properties)  
+    return render(request, "dashboard/business_list.html", {"properties": properties}) 
+
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+
+def holiday_View_create(request):       
+    if request.method == "POST":
+
+        data = request.POST
+        company_id=data.get("company")    
+        company_obj = RealEstateCompany.objects.get(id=company_id) if company_id else None
+        # ------------------------------------------------
+        # 1️⃣ Create Holiday Property
+        # ------------------------------------------------
+        holiday = HolidayProperty.objects.create(  
+            country=company_obj,  
+            # Basic  
+            title=data.get("title"),
+            Subproperty_type=data.get("subproperty_type"),    
+            listing_type=data.get("listing_type"),
+            price=data.get("price"),
+            price_type=data.get("price_type"),
+            available_from=data.get("available_from") or None,
+            available_to=data.get("available_to") or None,
+            description=data.get("description"),
+            property_type_id=int(request.POST.get("property_type")),   
+            # Location
+            
+            
+            state=data.get("state"),
+            city=data.get("city"),
+            locality=data.get("locality"),
+            address=data.get("address"),
+            landmark=data.get("landmark"),
+            pincode=data.get("pincode"),
+            latitude=data.get("latitude"),
+            longitude=data.get("longitude"),
+
+            # Property Specs
+            bedrooms=data.get("bedrooms"),
+            bathrooms=data.get("bathrooms"),
+            balconies=data.get("balconies"),
+            builtup_area=data.get("builtup_area"),
+            carpet_area=data.get("carpet_area"),
+            plot_area=data.get("plot_area"),
+            furnishing=data.get("furnishing"),
+            floor_number=data.get("floor_number"),
+            total_floors=data.get("total_floors"),
+            parking_spaces=data.get("parking_spaces"),
+            facing_direction=data.get("facing_direction"),
+            property_age=data.get("property_age"),
+
+            # Nearby
+            beach_distance=data.get("beach_distance"),
+            market_distance=data.get("market_distance"),
+            restaurant_distance=data.get("restaurant_distance"),
+            airport_distance=data.get("airport_distance"),
+
+            # Owner / Agent
+            listed_by=data.get("listed_by"),
+            owner_name=data.get("owner_name"),
+            contact_number=data.get("contact_number"),
+            email=data.get("email"),
+            profile_photo=request.FILES.get("profile_photo"),
+
+            # SEO
+            meta_title=data.get("meta_title"),
+            meta_description=data.get("meta_description"),
+            tags=data.get("tags"),
+            featured=data.get("featured") == "on",
+             # 🔹 Company Save Here
+            company_id=data.get("company"),    
+        )
+
+        # ------------------------------------------------
+        # 2️⃣ Amenities (Many-to-Many)
+        # ------------------------------------------------
+        amenity_ids = request.POST.getlist("amenities")
+        holiday.amenities.set(amenity_ids)
+
+        # ------------------------------------------------
+        # 3️⃣ Media Upload (Images + 360 + Video)
+        # ------------------------------------------------
+        images = request.FILES.getlist("images")
+        images_360 = request.FILES.getlist("images_360")
+        videos = request.FILES.getlist("video_file")
+
+        # Normal Images
+        for img in images:
+            HolidayPropertyImage.objects.create(
+                property=holiday,
+                image=img,
+            )
+
+        # 360° Images
+        for img in images_360:
+            HolidayPropertyImage.objects.create(
+                property=holiday,
+                image_360=img,
+            )
+
+        # Video Files
+        for vid in videos:
+            HolidayPropertyImage.objects.create(
+                property=holiday,
+                video_file=vid,
+            )
+
+        # Video URL
+        video_url = data.get("video_url")
+        if video_url:
+            HolidayPropertyImage.objects.create(
+                property=holiday,
+                video_url=video_url,
+            )
+
+        return JsonResponse({"message": "Holiday Property Created", "id": holiday.id})
+
+    # ------------------------------------------------
+    # GET REQUEST (Render Form)
+    # ------------------------------------------------
+    
+    property_types = PropertyType.objects.all()
+    amenities = Amenity.objects.all()
+    company = RealEstateCompany.objects.all()
+    return render(request, "dashboard/holiday_create.html", {     
+        "amenities": amenities,
+        "property_types" : property_types,
+        "company": company 
+           
+    })
+
+
+def holiday_list(request):     
+    properties = HolidayProperty.objects.all().order_by("-created_at")    
+    return render(request, "dashboard/holiday_p_list.html", {"properties": properties}) 

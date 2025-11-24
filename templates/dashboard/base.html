@@ -223,6 +223,27 @@
                     </a>
                 </li>
 
+                <!--Main User -->
+                <li class="pe-slide pe-has-sub">
+                    <a href="#collapseUserMenu" class="pe-nav-link" data-bs-toggle="collapse" aria-expanded="false" aria-controls="collapseUserMenu">
+                        <i class="ri-user-line pe-nav-icon"></i>
+                        <span class="pe-nav-content">Main Users</span>
+                        <i class="ri-arrow-down-s-line pe-nav-arrow"></i>  
+                    </a>
+                    <ul class="pe-slide-menu collapse" id="collapseUserMenu">    
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'view_user' %}active{% endif %}">
+                           <a href="{% url 'add_user' %}" class="pe-nav-link">Add Main Users</a>
+
+                        </li>
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'user_property' %}active{% endif %}">
+                            <a href="{% url 'add_role' %}" class="pe-nav-link">Add Roles</a>
+                        </li>  
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'user_property' %}active{% endif %}">
+                            <a href="{% url 'user_list' %}" class="pe-nav-link">Main Users List</a>
+                        </li>
+                    </ul>  
+                </li>
+
                 <!-- Our Team -->
                 <li class="pe-slide pe-has-sub {% if request.resolver_match.url_name == 'view_member' %}active{% endif %}">
                     <a href="{% url 'view_member' %}" class="pe-nav-link">
@@ -280,22 +301,61 @@
                     </a>
                 </li>
 
-                <!-- Property Submenu -->
+                <!-- Property Add -->
                 <li class="pe-slide pe-has-sub">
                     <a href="#collapsePropertyMenu" class="pe-nav-link" data-bs-toggle="collapse" aria-expanded="false" aria-controls="collapsePropertyMenu">
                         <i class="ri-home-line pe-nav-icon"></i>
-                        <span class="pe-nav-content">Property</span>
-                        <i class="ri-arrow-down-s-line pe-nav-arrow"></i>
-                    </a>
-                    <ul class="pe-slide-menu collapse" id="collapsePropertyMenu">
+                        <span class="pe-nav-content">Listing Property</span>
+                        <i class="ri-arrow-down-s-line pe-nav-arrow"></i>  
+                    </a>   
+                    <ul class="pe-slide-menu collapse" id="collapsePropertyMenu">            
                         <li class="pe-slide-item {% if request.resolver_match.url_name == 'add_property' %}active{% endif %}">
-                            <a href="{% url 'add_property' %}" class="pe-nav-link">Add Property</a>
-                        </li>
+                            <a href="{% url 'add_property_wizard' %}" class="pe-nav-link"> R & C </a>  
+                        </li>    
                         <li class="pe-slide-item {% if request.resolver_match.url_name == 'view_property' %}active{% endif %}">
-                            <a href="{% url 'view_property' %}" class="pe-nav-link">Show Property</a>
+                            <a href="{% url 'holiday_create' %}" class="pe-nav-link">Add Holiday</a>
+                        </li>        
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'add_property' %}active{% endif %}">
+                            <a href="{% url 'pg_create' %}" class="pe-nav-link">Add PG </a>  
+                        </li>         
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'view_property' %}active{% endif %}">
+                            <a href="{% url 'agriculture_create' %}" class="pe-nav-link">Add Agriculture </a>
+                        </li>  
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'view_property' %}active{% endif %}">
+                            <a href="{% url 'BSale_create' %}" class="pe-nav-link">Add for Business</a>         
                         </li>
                     </ul>
                 </li>
+
+                <!--Properties Show-->
+
+                <li class="pe-slide pe-has-sub">
+                    <a href="#collapsePropertyMenu" class="pe-nav-link" data-bs-toggle="collapse" aria-expanded="false" aria-controls="collapsePropertyMenu">
+                        <i class="ri-home-line pe-nav-icon"></i>
+                        <span class="pe-nav-content">Show Property</span>  
+                        <i class="ri-arrow-down-s-line pe-nav-arrow"></i>  
+                    </a>   
+                    <ul class="pe-slide-menu collapse" id="collapsePropertyMenu">        
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'add_property' %}active{% endif %}">
+                            <a href="{% url 'properties_list' %}" class="pe-nav-link">R & C</a>  
+                        </li>    
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'view_property' %}active{% endif %}">
+                            <a href="{% url 'holidays_list' %}" class="pe-nav-link">Holiday</a>
+                        </li>    
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'add_property' %}active{% endif %}">
+                            <a href="{% url 'PG_list' %}" class="pe-nav-link">PG</a>        
+                        </li>  
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'view_property' %}active{% endif %}">
+                            <a href="{% url 'agriculturee_list' %}" class="pe-nav-link">Agriculture</a>
+                        </li>
+                        <li class="pe-slide-item {% if request.resolver_match.url_name == 'view_property' %}active{% endif %}">
+                            <a href="{% url 'BSale_list' %}" class="pe-nav-link">Business </a>  
+                        </li>
+                    </ul>
+                </li>
+
+
+
 
                 <!-- Blog -->
                 <li class="pe-slide pe-has-sub {% if request.resolver_match.url_name == 'view_blog' %}active{% endif %}">
