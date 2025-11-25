@@ -1211,7 +1211,7 @@ class HolidayProperty(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="Holiday_Listing",
+        related_name="Holiday_Listing",  
          
     ) 
     property_type = models.ForeignKey(
@@ -1297,7 +1297,7 @@ class HolidayProperty(models.Model):
     country = models.CharField(max_length=100)
     state = models.CharField(max_length=100)
     city = models.CharField(max_length=100)
-    locality = models.CharField(max_length=150)
+    locality = models.CharField(max_length=150, blank=True, null=True)
     address = models.TextField()
     landmark = models.CharField(max_length=150, blank=True, null=True)
     pincode = models.CharField(max_length=10, blank=True, null=True)
@@ -1362,7 +1362,7 @@ class HolidayProperty(models.Model):
     def __str__(self):
         return self.title
 
-class HolidayPropertyImage(models.Model):
+class HolidayPropertyImage(models.Model):  
     property = models.ForeignKey(
         HolidayProperty,
         on_delete=models.CASCADE,
@@ -1503,15 +1503,15 @@ class AgricultureProperty(models.Model):
   description = models.TextField(blank=True, null=True)
 
    # ----- LOCATION -----
-  country = models.CharField(max_length=100)
+  country = models.CharField(max_length=100)  
   state = models.CharField(max_length=100)
   city = models.CharField(max_length=100)
-  locality = models.CharField(max_length=150)
-  address = models.TextField()
-  landmark = models.CharField(max_length=150, blank=True, null=True)
-  pincode = models.CharField(max_length=10, blank=True, null=True)    
-  latitude = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
-  longitude = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
+  locality = models.CharField(max_length=150, blank=True, null=True)
+  address = models.TextField(blank=True, null=True)
+  landmark = models.CharField(max_length=150, blank=True, null=True)    
+  pincode = models.CharField(max_length=10, blank=True, null=True)        
+  latitude = models.DecimalField(max_digits=10, decimal_places=8, null=True, blank=True)
+  longitude = models.DecimalField(max_digits=10, decimal_places=8, null=True, blank=True)
 
   
   
@@ -1532,14 +1532,14 @@ class AgriculturePropertyImage(models.Model):
 
     # Normal Image
     image = models.ImageField(
-        upload_to="holiday/images/",
+        upload_to="agriculture/images/",
         null=True,
         blank=True
     )
 
     # 360° Image
     image_360 = models.ImageField(
-        upload_to="holiday/images/360/",
+        upload_to="agriculture/images/360/",
         null=True,
         blank=True
     )
@@ -1549,7 +1549,7 @@ class AgriculturePropertyImage(models.Model):
 
     # Video File Upload
     video_file = models.FileField(
-        upload_to="holiday/videos/",
+        upload_to="agriculture/videos/",
         null=True,
         blank=True
     )
@@ -1665,8 +1665,8 @@ class PGProperty(models.Model):
  # ----- LOCATION -----
  country = models.CharField(max_length=100)
  state = models.CharField(max_length=100)
- city = models.CharField(max_length=100)
- locality = models.CharField(max_length=150)
+ city = models.CharField(max_length=100)  
+ locality = models.CharField(max_length=150, blank=True, null=True)
  address = models.TextField()
  landmark = models.CharField(max_length=150, blank=True, null=True)
  pincode = models.CharField(max_length=10, blank=True, null=True)
@@ -1690,7 +1690,7 @@ class PGPropertyImage(models.Model):
 
     # Normal Image
     image = models.ImageField(
-        upload_to="holiday/images/",
+        upload_to="pg/images/",
         null=True,
         blank=True
     )
@@ -1705,7 +1705,7 @@ class PGPropertyImage(models.Model):
 
     # 360° Image
     image_360 = models.ImageField(
-        upload_to="holiday/images/360/",
+        upload_to="pg/images/360/",
         null=True,
         blank=True
     )
@@ -1715,7 +1715,7 @@ class PGPropertyImage(models.Model):
 
     # Video File Upload
     video_file = models.FileField(
-        upload_to="holiday/videos/",
+        upload_to="pg/videos/",
         null=True,
         blank=True
     )
@@ -1824,8 +1824,8 @@ class BusinessForSale(models.Model):
   # ----- LOCATION -----
   country = models.CharField(max_length=100)
   state = models.CharField(max_length=100)
-  city = models.CharField(max_length=100)
-  locality = models.CharField(max_length=150)  
+  city = models.CharField(max_length=100)  
+  locality = models.CharField(max_length=150, blank=True, null=True)  
   address = models.TextField()
   landmark = models.CharField(max_length=150, blank=True, null=True)
   pincode = models.CharField(max_length=10, blank=True, null=True)
@@ -1837,7 +1837,7 @@ class BusinessForSale(models.Model):
   updated_at = models.DateTimeField(auto_now=True)
 
 
-def __str__(self):  
+def __str__(self):    
   return self.title
 
 
@@ -1850,7 +1850,7 @@ class BusinessForSaleImage(models.Model):
 
     # Normal Image
     image = models.ImageField(
-        upload_to="holiday/images/",
+        upload_to="business/images/",
         null=True,
         blank=True
     )
@@ -1865,7 +1865,7 @@ class BusinessForSaleImage(models.Model):
 
     # 360° Image
     image_360 = models.ImageField(
-        upload_to="holiday/images/360/",  
+        upload_to="business/images/360/",  
         null=True,  
         blank=True
     )
@@ -1875,7 +1875,7 @@ class BusinessForSaleImage(models.Model):
 
     # Video File Upload
     video_file = models.FileField(
-        upload_to="holiday/videos/",
+        upload_to="business/videos/",
         null=True,
         blank=True
     )

@@ -654,8 +654,41 @@ class AgriculturePropertySerializer(serializers.ModelSerializer):
 
         if amenities is not None:
             instance.amenities.set(amenities)
-
+   
         return instance
+
+from decimal import Decimal, InvalidOperation  
+class AgriculturePropertyCreateSerializer(serializers.ModelSerializer):
+    # amenities = serializers.PrimaryKeyRelatedField(
+    #     many=True,
+    #     queryset=Amenity.objects.all(),
+    #     required=False
+    # )
+
+    amenities = AmenitiesSerializer(many=True, read_only=True)   
+
+    class Meta:
+        model = AgricultureProperty
+        fields = "__all__"
+
+    def validate(self, data):
+        for field in ["total_area", "expected_price", "latitude", "longitude"]:
+            value = data.get(field)
+            if value in ("", None):
+                data[field] = None
+            else:
+                try:
+                    data[field] = Decimal(str(value))
+                except (InvalidOperation, ValueError):
+                    raise serializers.ValidationError({field: "Invalid decimal value"})
+        return data
+
+    def create(self, validated_data):
+        validated_data['status'] = 'Pending'  
+        amenities = validated_data.pop("amenities", [])
+        obj = AgricultureProperty.objects.create(**validated_data)
+        obj.amenities.set(amenities)
+        return obj
 
     # -----------------------------------------------------
     
@@ -700,7 +733,7 @@ class PGPropertySerializer(serializers.ModelSerializer):
         if amenities is not None:
             instance.amenities.set(amenities)
 
-        return instance
+        return instance  
 
 
 # --------------------------------------------------------

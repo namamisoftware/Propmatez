@@ -95,7 +95,7 @@ urlpatterns = [
     path("amenities/", amenity_list, name="amenity-list"),    
     
     # Property POST All TYpes ---------------------------------------------------------------------------
-    path("propertyCR/create/", create_property),      
+    path("propertyCR/create/", create_property),        
     path("business/create/", create_business_for_sale),    
     path("pg/create/", create_pg_property),
     path("agriculture/create/", create_agriculture_property, name="create_agriculture_property"),

@@ -1854,6 +1854,7 @@ def agriculture_update(request, pk):
 
 def agriculture_list(request):  
     properties = AgricultureProperty.objects.all().order_by("-created_at")
+    print(properties)   
     return render(request, "dashboard/agriculture_list.html", {"properties": properties})  
 
 def agriculture_detail(request, pk):

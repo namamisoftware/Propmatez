@@ -1339,40 +1339,44 @@ def create_holiday_property(request):
 # Agricuture POST .add()
 
 @api_view(["POST"])
-def create_agriculture_property(request):
+def create_agriculture_property(request):  
 
-    data = request.data.copy()
+    data = request.data.dict()        
 
-    # Multi Images
+    try:
+        data["total_area"] = float(data.get("total_area", 0))
+    except:
+        data["total_area"] = 0
+
+    # FIX: Default payment_frequency if empty
+    if not data.get("payment_frequency"):
+        data["payment_frequency"] = "monthly"  
+
     images = request.FILES.getlist("media")
-
-    # Single special fields
     image_360 = request.FILES.get("image_360")
     video_file = request.FILES.get("video_file")
 
-    if image_360:
-        data["image_360"] = image_360
-
-    if video_file:
-        data["video_file"] = video_file
-
-    # Create property
-    serializer = AgriculturePropertySerializer(data=data)
+    serializer = AgriculturePropertyCreateSerializer(data=data)
 
     if serializer.is_valid():
         property_obj = serializer.save()
 
-        # Multiple gallery images
+        # 360 + Video
+        if image_360 or video_file:
+            AgriculturePropertyImage.objects.create(
+                property=property_obj,
+                image_360=image_360,
+                video_file=video_file
+            )
+
+        # Gallery images
         for img in images:
             AgriculturePropertyImage.objects.create(
                 property=property_obj,
                 image=img
             )
 
-        return Response(
-            AgriculturePropertySerializer(property_obj).data,
-            status=201
-        )
+        return Response(AgriculturePropertySerializer(property_obj).data, status=201)
 
     return Response(serializer.errors, status=400)
 
@@ -1425,35 +1429,47 @@ def create_pg_property(request):
 
 # -------------------------------------------------------------------------------
 
-# BusinessForSale POST ..add()
+# BusinessForSale POST ..add()  
 
 @api_view(["POST"])
 def create_business_for_sale(request):
 
-    data = request.data.copy()
+    data = request.data  # <- NO copy()
+    # -----------------------------------------
+    # ⭐ FIX: total_area ko number me convert karo
+    try:
+        data["total_area"] = float(data.get("total_area", 0))
+    except:
+        data["total_area"] = 0  
 
-    # Multiple images
-    images = request.FILES.getlist("media")
+    # M2M amenities
+    amenities = request.POST.getlist("amenities")
 
-    # Single files
-    image_360 = request.FILES.get("image_360")
-    video_file = request.FILES.get("video_file")
-
-    # Add to data if exists
-    if image_360:
-        data["image_360"] = image_360
-
-    if video_file:
-        data["video_file"] = video_file
-
-    # Create object
     serializer = BusinessForSaleSerializer(data=data)
 
     if serializer.is_valid():
         property_obj = serializer.save()
 
-        # Save gallery images
-        for img in images:
+        # Set amenities
+        if amenities:
+            property_obj.amenities.set(amenities)
+
+        # ---- SINGLE CATEGORY IMAGES ----
+        BusinessForSaleImage.objects.create(
+            property=property_obj,
+            exterior_image=request.FILES.get("exterior_image"),
+            living_room_image=request.FILES.get("living_room_image"),
+            bedroom_image=request.FILES.get("bedroom_image"),
+            bathroom_image=request.FILES.get("bathroom_image"),
+            kitchen_image=request.FILES.get("kitchen_image"),
+            floor_plan_image=request.FILES.get("floor_plan_image"),
+            master_plan_image=request.FILES.get("master_plan_image"),
+            location_map_image=request.FILES.get("location_map_image"),
+            video_file=request.FILES.get("video"),
+        )
+
+        # ---- MULTIPLE GALLERY IMAGES ----
+        for img in request.FILES.getlist("media"):
             BusinessForSaleImage.objects.create(
                 property=property_obj,
                 image=img
@@ -1463,10 +1479,11 @@ def create_business_for_sale(request):
             BusinessForSaleSerializer(property_obj).data,
             status=201
         )
-
-    return Response(serializer.errors, status=400)  
-
-
+     # ------------------------------
+    print("❌ Serializer Errors => ", serializer.errors)
+    # ------------------------------  
+    return Response(serializer.errors, status=400)
+   
 
 
 # --------------------------------------------------------------------------------------------------------- 
