@@ -5,6 +5,8 @@ import sys
 
 
 def main():
+    print("Settings module:", os.environ.get('DJANGO_SETTINGS_MODULE'))
+
     """Run administrative tasks."""
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'property.settings')
     try:

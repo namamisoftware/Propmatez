@@ -18,6 +18,8 @@ from django.shortcuts import get_object_or_404
 from django.contrib.admin import ModelAdmin
 from rest_framework.generics import ListAPIView
 from .utils import get_logged_in_user
+import requests
+
 
 
 # class EmailCheckView(APIView):  
@@ -663,22 +665,6 @@ def update_PP_status(request, id):
             "status": obj.status,
             "is_verified": getattr(obj, "is_verified", False)
         })
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 from django.http import JsonResponse  
